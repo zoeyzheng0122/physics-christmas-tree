@@ -1,0 +1,688 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#010309">
+<title>物理公式圣诞树 · A Christmas Tree of Physics</title>
+<style>
+  * { box-sizing: border-box }
+  html,body { margin:0; background:#010309; overflow:hidden; width:100%; height:100% }
+  body { display:grid; place-items:center; height:100dvh }
+  canvas { display:block; width:min(100vw,75vh); width:min(100vw,75dvh); height:auto;
+           aspect-ratio:3/4; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent }
+  canvas:focus-visible { outline:1px solid #76f3cd; outline-offset:-3px }
+</style>
+</head>
+<body>
+<canvas width="1080" height="1440" role="button" tabindex="0" aria-label="物理公式圣诞树。轻触或按空格暂停，再次轻触继续。" aria-pressed="false">请在支持 Canvas 的浏览器中打开。</canvas>
+<script>
+/* A Christmas Tree of Physics · MIT · 2026 Physics Tree contributors
+ * 双击本文件打开。轻触暂停或继续，按 R 从头播放。单文件，无需联网。
+ * 改配色看 palette，改公式看 rows，改闪烁节奏看 cycles。所有图形由下方代码绘制。
+ */
+'use strict';
+(() => {
+const seconds = 12, W = 1080, H = 1440, cx = W/2, topY = 124;
+const palette = { paper:'#f1fafc', mint:'#66ffba', gold:'#ffdb84', berry:'#ff8581', ice:'#97e9ff' };
+const screen = document.querySelector('canvas');
+const ctx = screen.getContext('2d',{alpha:false});
+const TAU = Math.PI*2, sin = Math.sin, cos = Math.cos;
+const clamp = n => Math.max(0,Math.min(1,n));
+function smooth(a,b,v) { const u=clamp((v-a)/(b-a)); return u*u*(3-2*u) }
+const wrap = (n,m) => ((n%m)+m)%m;
+const mix = (a,b,f) => a+(b-a)*f;
+let state=20261224;
+function rand(){ state=(Math.imul(1664525,state)+1013904223)>>>0; return state/4294967296 }
+const list = (n,make) => Array.from({length:n},(_,i)=>make(i));
+function canvas(w,h) {
+  const c=document.createElement('canvas');
+  c.width=Math.ceil(w); c.height=Math.ceil(h);
+  return c.getContext('2d');
+}
+
+// 小型公式排版器。先测每个字形与分数的宽度，再按共同的数学中线对齐。
+// ^ 和 _ 后跟一个字符或一组 {字符}。大写的颜色函数仅标出要闪光的部分。
+const piece = (kind,...args) => ({kind,args});
+const F=(a,b)=>piece('fraction',a,b), root=a=>piece('root',a);
+const M=a=>piece('mint',a), G=a=>piece('gold',a), R=a=>piece('berry',a), I=a=>piece('ice',a);
+const vector=a=>piece('vector',a), roman=a=>piece('roman',a), hat=a=>piece('hat',a);
+const E=vector('E'), B=vector('B'), V=vector('v'), force=vector('F');
+// 内置单线手写字形。每项是字面宽度和笔画路径，随源码一起开放。
+// 坐标的基线在 y=18，手写字母允许少量越界。新增字符没有笔画时才用系统字体。
+const pen={
+  q:[13,'M12 7Q11 13 12 24M11 8C5 2 -2 12 2 16Q7 20 11 14'],
+  K:[15,'M1 0L1 18M14 0Q8 6 1 11M6 8L15 18'],
+  φ:[16,'M6 5C-2 8 0 17 8 17Q17 17 16 10C15 4 9 4 9 9L8 24'],
+  ℰ:[15,'M14 4Q16 0 11 0C3 0 2 11 9 8C12 6 2 7 1 14Q0 22 15 16'],
+
+  J:[12,'M3 .5L12 0M9 1Q11 23 1 16'],
+  M:[19,'M1 18L2 .5L10 14L17 0L19 18'],
+  '8':[13,'M7 8C-3 5 2 -1 7 0C14 0 14 5 7 8C-3 11 0 19 7 18C14 18 15 11 7 8'],
+  '0':[14,'M8 0C1 -1 -2 18 6 18C15 19 15 1 8 0'],
+  '1':[9,'M1 4L5 1L5 18M1.5 18L9 18'],
+  '2':[13,'M1 4Q3 0 7 0C15 0 14 6 8 10Q2 14 1 18L13 17.6'],
+  '4':[14,'M9 0Q4 6 1 12L14 12M10 6L10 18'],
+  A:[16,'M0 18Q3 9 8 0Q12 8 16 18M3 12L13 11.5'],
+  B:[14,'M1 1L1 18M0 1C13 -3 17 6 3 9C18 6 17 20 1 18'],
+  C:[15,'M14 3C7 -5 -2 6 2 14Q5 21 15 16'],
+  E:[13,'M13 0Q7 .1 1 1L1.5 18L13 17.5M1 9L11 8.5'],
+  F:[13,'M1 18Q1 10 .6 1L13 0M1 9L11 8.8'],
+  G:[17,'M16 3C6 -4 -3 7 3 15Q8 21 16 16L16 10L10 10'],
+  H:[15,'M1 .5L1 18M14 0L14.5 18M1 9.5L14 9'],
+  I:[10,'M.5 .5L9 0M5 .8L5.4 17.8M1 18L10 17.5'],
+  L:[13,'M1 0L1.4 18Q6 17.5 13 18'],
+  N:[15,'M1 18L1 0Q10 12 15 18L14.5 .2'],
+  Q:[18,'M9 .4C1 -.3 -2 13 4 17C17 24 23 1 9 .4M10.5 12.5L18 19'],
+  R:[15,'M1 18L1 1C15 -3 19 10 2 10Q7 12 15 18'],
+  S:[14,'M13 2C9 -2 1 1 1 5C1 10 14 7 13 13Q12 21 0 17'],
+  T:[16,'M.5 .6Q7 .2 16 0M8 1L8.4 18'],
+  U:[15,'M1 .4Q-1 19 8 18Q16 18 14 0'],
+  V:[16,'M.4 0L8 18Q11 10 16 0'],
+  W:[22,'M.3 .6Q2 8 5 18L11 4L17 18Q20 10 22 0'],
+  a:[13,'M11 8C4 2 -2 13 3 17Q7 20 11 13M11 6Q11 14 13 18'],
+  c:[11,'M10 7C3 3 -3 14 4 17Q8 19 11 16'],
+  d:[13,'M12 9C7 2 -1 9 1.7 15Q5 21 12 15M12 0Q11 11 12.5 18'],
+  e:[12,'M1.5 12Q7 12 12 10C11 3 1 5 1 12Q2 21 12 16.6'],
+  f:[11,'M4 19Q3.5 12 5 4Q6 -2 11 1M.4 8L10 7.8'],
+  g:[12,'M11 8C6 2 -2 11 2 16Q6 20 11 14M11 6C10 13 16 29 2 23'],
+  h:[12,'M1 .2L1.6 18Q3.8 7 8 6.5Q12 6 12 18'],
+  i:[4,'M2 7L2.3 18M2 1.4L2 2'],
+  k:[12,'M1 0L1.3 18M11 6L1.4 13M5 11L12 18'],
+  l:[4,'M1 0L2.3 18'],
+  m:[19,'M1 6L1 17.7C2 4 10 2 10 17Q12 6 15.7 6Q19 6 19 18'],
+  n:[13,'M1 6L1 18Q3 6 9 6Q13 6 12.5 18'],
+  o:[12,'M6.5 6C0 5 -2 18 6 18C14 18 14 6 6.5 6'],
+  p:[12,'M1 6Q1 15 1.4 24M1 10C5 4 12 5 12 11Q12 18 2 17'],
+  r:[10,'M1 6L1.6 18Q2 6 10 6'],
+  s:[10,'M10 7Q5 4 1.4 8C0 12 11 11 10 15Q9 19 1 17'],
+  t:[11,'M5 2Q4 21 10 17M.5 7.5L10 7'],
+  u:[12,'M.5 6Q-.2 25 11 14M11 6Q11 13 12 18'],
+  v:[12,'M.4 6Q3 12 6 18L12 6'],
+  x:[12,'M1 6Q7 13 12 18M11 6Q6 13 1 18'],
+  Ω:[18,'M1 18L7 18C-2 12 0 0 9 0C19 -.5 20 13 12 18L18 18'],
+  Δ:[17,'M.4 18Q4 9 8 .5L17 17.6Z'],
+  Φ:[18,'M9 0L9.3 19M8.8 3C-2 3 -2 16 9 16C20 16 20 3 8.8 3'],
+  γ:[14,'M.4 6Q5 5 8 17Q12 26 7 24Q4 22 9 15L14 6'],
+  ε:[12,'M11 7C2 3 0 12 8 11C-3 10 0 22 12 16'],
+  η:[14,'M0 8Q4 3 4 17Q5 5 10 6Q14 6 13 24'],
+  θ:[13,'M8 0C0 0 -2 18 6 18C14 18 15 1 8 0M1.5 9L12 8.6'],
+  λ:[14,'M1 0Q4 0 6 6L13 18M7 8L.5 18'],
+  μ:[14,'M2 6L1 24M2 11Q5 24 12 12M12 6Q11 13 14 18'],
+  ν:[12,'M.5 6Q3 8 5 18Q13 12 11 6'],
+  π:[15,'M.3 7Q6 6 15 6M5 7L4 18M11.5 6L12 18'],
+  ρ:[13,'M1 24Q0 5 8 6C17 6 12 23 2 16'],
+  ψ:[17,'M1 6Q.5 16 8 17Q17 17 16 6M9 5L8.5 24'],
+  ω:[17,'M3 6C-4 22 9 20 8.5 10C8 21 20 20 15 6'],
+  ℏ:[13,'M3 0L2.6 18Q5 7 10 8Q13 8 12 18M.3 6L9 4'],
+  ℓ:[11,'M1 15C9 8 12 0 8 .3C3 .5 1 22 11 17'],
+  Σ:[15,'M15 0L1 1L9 9L1 18L15 17.5'],
+  '∂':[13,'M2 1C17 -3 15 19 5 18C-3 18 2 6 11 9'],
+  '∮':[18,'M18 -7C7 -9 11 25 .5 25M9 4C1 4 1 14 9 14C17 14 17 4 9 4'],
+  '∇':[17,'M.2 1L17 .3L8.5 18Z'],
+  '−':[15,'M1 9.5L14 9'],
+  '=':[15,'M1 6.8L14 6M1 12.1L14 11.7'],
+  '≥':[15,'M1 1L14 7L1 13M1 18L14 17.5'],
+  '+':[15,'M.6 9.7L14.5 9M7.5 2L8 16'],
+  '×':[13,'M1 3L12 15M12 3L1 15'],
+  '⇒':[19,'M.5 6L14 6M.5 12L14 12M10 2L19 9L10 16'],
+  '⋅':[5,'M2.5 9L2.5 9.5'], ',':[6,'M4 16L2 21'],
+  '(':[7,'M6 -2Q-2 8 6 21'], ')':[7,'M1 -2Q9 8 1 21'],
+  '/':[12,'M11 0L1 19'], '|':[4,'M2 -2L2 21']
+};
+for(const glyph of Object.values(pen))glyph[1]=new Path2D(glyph[1]);
+
+// 行宽与中心点沿用星空版的排版度量。用上面的手写路径替换字形。
+// 笔画的轻微倾斜由坐标决定，独立于背景星屑、飘雪和灯光的随机序列。
+function drawLetter(g,m,x,y){
+  const glyph=pen[m.ch];
+  if(!glyph){g.font=m.font;g.fillText(m.ch,x,y);return}
+  const k=m.size/27;
+  const a=Math.sin((m.x+2*m.y)*.39+m.ch.codePointAt(0)*5.1);
+  const b=Math.cos((m.y-3*m.x)*.12+m.ch.codePointAt(0)*2.6);
+  const sx=Math.min(k*1.07,Math.max(m.width-m.size*.064,k*1.5)/glyph[0]);
+  const sy=k*(.964+a*.028);
+  g.save();
+  g.translate(x+m.width/2,y-8*sy+m.size*.021*b);
+  g.rotate(.056*a);
+  g.transform(sx,0,-.078*sy,sy,0,0);
+  g.translate(-glyph[0]/2,-10);
+  g.lineWidth=(m.bold?3.02:2.13)+(m.size<26 ? .28 : 0);
+  g.stroke(glyph[1]);g.restore();
+}
+const times='"Times New Roman", "Liberation Serif", "STIXGeneral", "Cambria Math", serif';
+const measure=canvas(1,1);
+function typeset(input,size,color='paper',style='math',shift=0) {
+  let w=0, marks=[];
+  function append(box,dx=0,dy=0) {
+    for (const m of box.marks) marks.push({...m,x:m.x+w+dx,y:m.y+dy});
+  }
+  function add(box){ append(box); w+=box.w }
+  function rule(points,lw) {marks.push({x:w,y:shift,points,lw,color})}
+  const child=(term,scale=1,dy=0,tint=color,font=style)=>typeset(term,size*scale,tint,font,dy);
+  if (Array.isArray(input)) {
+    for(const item of input) add(child(item,1,shift));
+  } else if(typeof input==='string') {
+    let scriptX=-1;
+    for(let j=0;j<input.length;j++){
+      let ch=input[j];
+      if(ch==='_'||ch==='^'){
+        let t=input[++j];
+        if(t==='{'){
+          const end=input.indexOf('}',j);
+          if(end<0) throw Error('公式缺少右花括号');
+          t=input.slice(j+1,end); j=end;
+        }
+        const small=child(t,.68,shift+(ch==='_' ? .30 : -.43)*size,color,style==='vector'?'math':style);
+        if(scriptX<0) scriptX=w+.015*size;
+        append(small,scriptX-w);
+        w=Math.max(w,scriptX+small.w);
+        continue;
+      }
+      scriptX=-1;
+      if(ch===' '){w+=size*.15;continue}
+      const op='=+−×⋅≥⇒'.includes(ch);
+      const italic=style!=='roman' && /[A-Za-zα-ωℓ]/u.test(ch);
+      const bold=style==='vector';
+      const font=(italic?'italic ':'')+(bold?'bold ':'')+size+'px '+times;
+      measure.font=font;
+      const width=measure.measureText(ch).width;
+      const pad=size*(op ? .137 : (italic ? .04 : .019));
+      w+=pad;
+      marks.push({x:w,y:shift+size*.265,ch,font,size,color,bold,width});
+      w+=width+pad;
+    }
+  } else {
+    const {kind,args:[a,b]}=input;
+    if(kind==='fraction'){
+      const u=child(a,.79), v=child(b,.79);
+      const width=Math.max(u.w,v.w)+size*.18;
+      append(u,(width-u.w)/2,shift-.51*size);
+      append(v,(width-v.w)/2,shift+(v.marks.some(m=>m.y<0) ? .665 : .51)*size);
+      rule([[.02*size,0],[width-.02*size,0]],size*.046);
+      w+=width+.035*size;
+    } else if(kind==='root'){
+      const q=child(a,.89);
+      const rise=.91*size;
+      rule([[0,.12*size],[.13*size,.06*size],[.29*size,.75*size],[.5*size,-rise],[.58*size+q.w,-rise]],.048*size);
+      w+=size*.54; append(q,0,shift+.04*size); w+=q.w+.09*size;
+    } else if(kind==='hat'){
+      const h=child(a);
+      rule([[size*.21,-.51*size],[h.w*.57,-.68*size],[h.w,-.51*size]],.046*size);
+      append(h,0,shift);w+=h.w;
+    } else if(kind==='vector'||kind==='roman') add(child(a,1,shift,color,kind));
+    else add(child(a,1,shift,kind));
+  }
+  return {w,marks};
+}
+
+// 每行依次是纵坐标、字号、最大行宽、公式间距、公式列表。矢量使用粗笔画。
+// 热力学 W 指系统对外做功，效率是可逆卡诺循环的效率。力用大小或矢量分别表示。
+const rows = [
+  [220,49,203,0, [[G('E'),'=',M('m'),'c^2']]],
+  [298,35,246,24, [[M('p'),'=mv'],['v=',I('v_0'),'+at']]],
+  [360,37,330,38, [[R('E_k'),'=',F('mv^2','2')], [M('E_p'),'=mgh']]],
+  [447,38,406,40, [['F=',G('G'),F('m_1m_2','r^2')], [M('F'),'=k',F('|q_1q_2|','r^2')]]],
+  [521,38,464,45, [['F_c=',M(F('mv^2','r'))], [I('ω'),'=',F('2π','T')], ['v=',G('ω'),'r']]],
+  [607,39,530,49, [['T=2π',M(root(F('ℓ','g')))],['v=',R('λ'),'ν'],[G('pV'),'=nRT']]],
+  [678,38,594,49, [['ΔU=',M('Q'),'−W'],[G('η'),'=1−',F('T_c','T_h')],['S=',I('k_B'),roman(' ln '),'Ω']]],
+  [761,38,672,35, [[M('E'),'=hν'],['φ=',I('hν_0')],['K',roman('_{max}'),'=',G('hν'),'−φ'],[R('λ'),'=',F('h','p')]]],
+  [836,38,747,39, [[M('Δx'),' Δp_x≥',F('ℏ','2')],['p=',R('γ'),'mv'],['E^2=',I('(pc)^2'),'+',G('(mc^2)^2')]]],
+  [919,38,816,41, [['∇⋅',M(E),'=',F('ρ','ε_0')],['∇⋅',G(B),'=0'],[I('Φ_B'),'=BA',roman(' cos '),'θ'],['ℰ=−',R(F('dΦ_B','dt'))]]],
+  [994,46,881,99, [['∇×',I(E),'=−',F(['∂',B],'∂t')],['∇×',M(B),'=μ_0',vector('J'),'+μ_0ε_0',G(F(['∂',E],'∂t'))]]],
+  [1099,50,951,100, [['i',G('ℏ'),F(['∂',M('ψ')],'∂t'),'=',hat('H'),M('ψ')], ['R_{μν}−',F('1','2'),M('Rg_{μν}'),'=',F('8πG','c^4'),I('T_{μν}')]]],
+  [1219,35,343,0, [['Σ',M(force),'=0 ⇒ ',V,'=',roman('const')]]],
+  [1271,39,250,0, [[force,'=m',G(vector('a'))]]],
+  [1324,37,295,0, [[I(force),'_{12}=−',force,'_{21}']]]
+];
+const boxes=[];
+function paint(g,marks,x,y,accent){
+  g.lineCap='round';g.lineJoin='round';
+  for(const m of marks){
+    if ((m.color!=='paper')!==accent) continue;
+    g.fillStyle=g.strokeStyle=palette[m.color];
+    if(m.ch){
+      drawLetter(g,m,x+m.x,y+m.y);
+    } else {
+      g.beginPath();g.lineWidth=m.lw;
+      for(const [u,v] of m.points)g.lineTo(x+m.x+u,y+m.y+v);
+      g.stroke();
+    }
+  }
+}
+function raster(eq,scale,accent){
+  const g=canvas(eq.w*scale+38,120);
+  g.translate(19,60);g.scale(scale,scale);paint(g,eq.marks,0,0,accent);
+  return g.canvas;
+}
+function bloomLayer(img,radius){
+  const g=canvas(img.width,img.height);
+  g.filter='blur('+radius+'px)';g.drawImage(img,0,0);return g.canvas;
+}
+for(const [i,[y,sz,limit,gap,eqs]] of rows.entries()){
+  const items=eqs.map(e=>typeset(e,sz));
+  const width=items.reduce((a,e)=>a+e.w,0)+gap*(items.length-1);
+  const scale=Math.min(1,limit/width);
+  let left=cx-scale*width*.5;
+  items.forEach((eq,j)=>{
+    const paper=raster(eq,scale,false), accent=raster(eq,scale,true);
+    const dx=Math.round(left-19), dy=y-60+(items.length===1?0:Math.round(5*(.5-j/(items.length-1))));
+    boxes.push({i,x:dx,y:dy,mx:left+scale*eq.w/2,my:dy+60,scale,sz,
+      paper,accent,glow:bloomLayer(accent,5),phase:rand()*TAU,cycles:3+Math.floor(rand()*4)});
+    left+=scale*(eq.w+gap);
+  });
+}
+// —— 天空、星屑、轨道与发光素材 ——
+// 预绘渐变和静态微粒。每个闪光点复用同一张透明图，避免逐帧创建滤镜。
+function mist(color){
+  const g=canvas(128,128), grad=g.createRadialGradient(64,64,0,64,64,64);
+  for(const [p,a] of [[0,'ff'],[.12,'bc'],[.33,'57'],[.62,'15'],[1,'00']])
+    grad.addColorStop(p,color+a);
+  g.fillStyle=grad;g.fillRect(0,0,128,128);return g.canvas;
+}
+const amber=mist('#ffb934'), blue=mist('#77cfff'), green=mist('#38f7b4'), white=mist('#fff9ed');
+function halo(g,img,x,y,rx,ry,alpha){
+  if(alpha<=0)return;
+  g.globalAlpha=clamp(alpha);g.drawImage(img,x-rx,y-ry,2*rx,2*ry);g.globalAlpha=1;
+}
+function point(g,x,y,r,col,a=1){
+  if(a<=0||r<=0)return;
+  g.globalAlpha=clamp(a);g.fillStyle=col;
+  g.beginPath();g.arc(x,y,r,0,TAU);g.fill();g.globalAlpha=1;
+}
+function glint(g,x,y,r,a,col='#fffdf2',rot=0){
+  if(a<.01||r<.2)return;
+  g.save();g.translate(x,y);g.rotate(rot);g.globalAlpha=clamp(a);g.fillStyle=col;
+  g.beginPath();
+  for(let i=0;i<4;i++){
+    g.moveTo(0,0);g.lineTo(-r*.13,0);
+    g.quadraticCurveTo(-r*.045,-r*.12,0,-r*(i%2 ? .78 : 1));
+    g.quadraticCurveTo(r*.045,-r*.12,r*.13,0);g.fill();g.rotate(Math.PI/2);
+  }
+  g.restore();
+}
+const sky=canvas(W,H);
+sky.fillStyle='#010309';sky.fillRect(0,0,W,H);
+halo(sky,blue,535,628,785,1030,.084);
+halo(sky,green,540,883,599,673,.068);
+halo(sky,blue,540,1368,530,85,.10);
+halo(sky,amber,540,1357,282,27,.125);
+for(let i=0;i<1900;i++){
+  const x=W*rand(),y=H*rand(),d=rand()**5;
+  point(sky,x,y,.36+1.02*d,i%5?'#a0deff':'#ffdc9d',(.13+rand()*.28)*(.5+d*.5));
+}
+// 星尘倒影只落在树下，避免盖住牛顿三定律。
+for(let i=0;i<1600;i++){
+  const a=rand()*TAU, r=rand()**.6, x=cx+(180+rand()*274)*r*cos(a), y=1362+36*r*sin(a)+rand()*7;
+  point(sky,x,y,.18+rand()**3*1.38,i%4?'#c4ffec':'#ffdb76',.05+.52*rand()*(1-r*.78));
+}
+const flakes=list(193,(_,i)=>({x:W*rand(),y:H*rand(),z:.15+.85*rand(),q:rand()*TAU,cycle:1+Math.floor(rand()*3)}));
+function snowfall(t){
+  const u=t/seconds;
+  for(const [i,f] of flakes.entries()){
+    const y=wrap(f.y+u*(H+60),H+60)-30;
+    const x=f.x+f.z*(24*sin(TAU*u+f.q)+8*sin(3*TAU*u+2*f.q));
+    const outside=smooth(-50,65,Math.abs(x-cx)-y*.424);
+    const a=(.23+.66*outside)*(.63+.37*sin(f.cycle*TAU*u+f.q));
+    const r=.55+f.z*f.z*1.92;
+    if(i%4===0)halo(ctx,blue,x,y,5*r,5*r,a*.43);
+    if(i%11===0)glint(ctx,x,y,r*4.2,a,'#ddf8ff',f.q+u*TAU);
+    else point(ctx,x,y,r,'#e7fcff',a);
+  }
+}
+// 一条连续的空间曲线。前半圈贴近行间空隙，后半圈隐入字后。
+// [左右半径，纵坐标，近侧弯曲量]，由树底向上读。
+const turns=[[490,1156,16],[445,1036,14],[386,878,13],[322,719,12],
+             [260,561,11],[195,405,10],[125,260,8]];
+const path=[];
+function cubic(start,a,b,end,depthA,depthB,steps){
+  for(let i=0;i<steps;i++){
+    const t=i/steps,j=1-t;
+    const at=k=>j*j*j*start[k]+3*j*j*t*a[k]+3*j*t*t*b[k]+t*t*t*end[k];
+    path.push({x:at(0),y:at(1),d:mix(depthA,depthB,sin(t*Math.PI)**.7)});
+  }
+}
+cubic([cx,1356],[272,1350],[265,1270],[546,1214],.3,.78,80);
+cubic([546,1214],[839,1156],[50,1228],[50,1156],.4,.24,130);
+for(let i=0;i<turns.length;i++){
+  const [r,y,sag]=turns[i], left=[cx-r,y], right=[cx+r,y-19];
+  cubic(left,[cx-r,y+sag*2.45],[cx+r,y+sag*.67],right,.52,1,185);
+  if(i+1<turns.length){
+    const [nr,ny]=turns[i+1];
+    cubic(right,[cx+r,y-66],[cx-nr,ny+40],[cx-nr,ny],.52,.065,180);
+  }else{
+    cubic(right,[cx+r,201],[cx-28,192],[cx,topY],.52,.22,72);
+  }
+}
+path.push({x:cx,y:topY,d:.25});
+let total=0;
+path.forEach((p,i)=>{
+  if(i)total+=Math.hypot(p.x-path[i-1].x,p.y-path[i-1].y);
+  p.arc=total;
+});
+// 按路程与高度给各圈分配时间，外圈走得快，接近星尖时慢下来。
+for(const p of path) p.u=.56*p.arc/total+.44*clamp((1356-p.y)/(1356-topY));
+for(let j=1;j<path.length;j++) path[j].u=Math.max(path[j-1].u+.000008,path[j].u);
+function route(u){
+  u=clamp(u);let lo=0,hi=path.length-1;
+  while(hi-lo>1){const m=(lo+hi)>>1;if(path[m].u<u)lo=m;else hi=m}
+  const a=path[lo], b=path[hi], k=(u-a.u)/(b.u-a.u);
+  return {x:mix(a.x,b.x,k),y:mix(a.y,b.y,k),d:mix(a.d,b.d,k)};
+}
+function line(g,p,q,width,color,alpha){
+  g.strokeStyle=color;g.lineWidth=width;g.globalAlpha=clamp(alpha);
+  g.beginPath();g.moveTo(p.x,p.y);g.lineTo(q.x,q.y);g.stroke();g.globalAlpha=1;
+}
+// 沿曲线累计路程，把时间分给每一小段。越靠近树尖，星星越慢。
+// 保留 u 作为光带上的位置，另用 at 作为到达秒数，避免拐弯时瞬移。
+let cost=0;
+path[0].at=0;
+for(let i=1;i<path.length;i++){
+  const p=path[i], prev=path[i-1];
+  cost+=(p.arc-prev.arc)*(.73+.58*clamp((1160-p.y)/960))+Math.abs(p.y-prev.y)*1.45;
+  p.at=cost;
+}
+for(const p of path)p.at=p.at/cost*8;
+function progress(t){
+  if(t<=0)return 0;
+  if(t>=8)return 1;
+  let lo=0,hi=path.length-1;
+  while(hi-lo>1){const mid=(lo+hi)>>1;if(path[mid].at<t)lo=mid;else hi=mid}
+  const a=path[lo],b=path[hi];
+  const flight=mix(a.u,b.u,(t-a.at)/(b.at-a.at));
+  // 最后半秒融入原本的星顶动画，保留原来的金色尾迹和封面。
+  const q=t/8, finish=q+q*(1-q)*(.33*q-.205);
+  if(t>=7.76)return finish;
+  return mix(flight,finish,smooth(7.38,7.76,t));
+}
+const thread=canvas(W,H);
+thread.lineCap='round';
+function strokePiece(g,i){
+  const p=path[i-1], q=path[i], d=q.d, edge=Math.abs(q.x-cx)/(.36*q.y+72);
+  line(g,p,q,1.4+2.4*edge**2,'#7af6d4',.06+d*.33);
+  line(g,p,q,.6+.62*d,'#d4fff7',.045+d*.47);
+}
+for(let i=1;i<path.length;i++)strokePiece(thread,i);
+const lights=[], beads=[];
+for(let i=0;i<5150;i++){
+  const u=rand(),p=route(u),d=p.d,k=(rand()-.5)*(3+rand()**4*43);
+  const x=p.x+k*sin(i),y=p.y+k*cos(i),s=rand();
+  const warm=(i%5===0);
+  const args=[x,y,.3+s**4*1.25,warm?'#ffd677':'#adfff0',(.08+rand()*.72)*d];
+  point(thread,...args);
+  beads.push({u,args});
+  if(i%27===0)lights.push({u,x,y,d,s,warm,phase:rand()*TAU,cycle:3+Math.floor(rand()*4)});
+}
+const softThread=bloomLayer(thread.canvas,6);
+// 光带和星屑只绘制到星星刚经过的位置。重播或回跳时清空增量缓存。
+// 按星光到达的先后统一绘制。快进、回放和逐帧导出的结果一致。
+const strokes=path.slice(1).map((p,i)=>({u:p.u,index:i+1}));
+const ink=[...strokes,...beads].sort((a,b)=>a.u-b.u);
+const growing=canvas(W,H);
+growing.lineCap='round';
+let nextMark=0, previous=-1;
+function garland(t,tip){
+  const u=t/seconds;
+  if(tip>=1){
+    ctx.drawImage(softThread,0,0);ctx.drawImage(thread.canvas,0,0);
+  }else{
+    if(tip<previous){
+      growing.clearRect(0,0,W,H);nextMark=0;
+    }
+    while(nextMark<ink.length && ink[nextMark].u<=tip){
+      const mark=ink[nextMark++];
+      if(mark.args)point(growing,...mark.args);
+      else strokePiece(growing,mark.index);
+    }
+    ctx.save();ctx.filter='blur(6px)';ctx.drawImage(growing.canvas,0,0);ctx.restore();
+    ctx.drawImage(growing.canvas,0,0);
+  }
+  previous=tip;
+  ctx.globalCompositeOperation='lighter';
+  for(const [i,l] of lights.entries()){
+    if(l.u>tip)continue;
+    const intensity=(.5+.5*sin(l.phase+TAU*u*l.cycle))**3;
+    const a=(.18+.82*intensity)*l.d, radius=1+l.s*1.65;
+    const col=l.warm?'#ffe4a0':'#bffeff';
+    halo(ctx,l.warm?amber:green,l.x,l.y,6*radius,6*radius,a*.69);
+    point(ctx,l.x,l.y,radius,col,a);
+    if(i%5===1)glint(ctx,l.x,l.y,12*intensity,a,col,.24);
+  }
+  ctx.globalCompositeOperation='source-over';
+}
+// —— 点亮树冠 ——
+// 从树底向上排队。同一行共享一个进度。每行用 9 帧长出，留出至少 4 帧再开始下一行。
+// 以星星首次到达这一高度的时刻为准，给树尖几行预留足够的时间。
+const revealTime=9/30, interval=13/30;
+const rowStart=Array(rows.length);
+let earliest=0;
+for(let i=rows.length-1;i>=0;i--){
+  const arrival=path.find(p=>p.y<=rows[i][0])?.at ?? 8;
+  const latest=8-revealTime-i*interval;
+  rowStart[i]=Math.min(latest, Math.max(earliest,arrival-revealTime*.38));
+  earliest=rowStart[i]+interval;
+}
+// 局部的呼吸光继续跟随星光，独立于整行出现的时刻。
+for(const b of boxes){
+  let closest=Infinity;
+  for(const p of path){
+    const score=Math.hypot((p.x-b.mx)*.38,p.y-b.my);
+    if(score<closest){closest=score;b.lit=p.u}
+  }
+  const cut=canvas(b.paper.width,b.paper.height);
+  cut.drawImage(b.paper,0,0);cut.drawImage(b.accent,0,0);
+  cut.globalCompositeOperation='source-in';cut.fillStyle='#010812';cut.fillRect(0,0,cut.canvas.width,120);
+  cut.globalCompositeOperation='source-over';
+  const soft=bloomLayer(cut.canvas,4);
+  for(let n=0;n<7;n++)cut.drawImage(soft,0,0);
+  b.outline=cut.canvas;
+}
+function equations(t,u,burst){
+  const reset=1-smooth(9.6,12,t);
+  const visible=rowStart.map(start=>smooth(start,start+revealTime,t));
+  for(const b of boxes){
+    b.open=visible[b.i];
+    if(b.open===0)continue;
+    ctx.globalAlpha=b.open;
+    ctx.drawImage(b.outline,b.x,b.y+11*(1-b.open));
+  }
+  ctx.globalAlpha=1;
+  for(const b of boxes){
+    if(b.open===0)continue;
+    ctx.save();
+    if(b.open<1){
+      const size=.88+.12*b.open;
+      ctx.translate(b.mx,b.my+11*(1-b.open));ctx.scale(size,size);ctx.translate(-b.mx,-b.my);
+    }
+    const since=u-b.lit;
+    const wake=smooth(-.017,.006,since)*reset;
+    const pulse=Math.exp(-((since-.012)**2)/.0014)*reset;
+    const wave=.5+.5*sin(b.phase+t/seconds*TAU*b.cycles);
+    const twinkle=wave**3;
+    const cascade=burst*Math.exp(-(((b.my-190)/1150-(t-8)*.79)**2)/.037);
+    const bright=clamp(.39+.23*wave+.2*wake+.5*pulse+.52*cascade);
+    ctx.globalAlpha=b.open*(.86+.11*wake+.03*wave);ctx.drawImage(b.paper,b.x,b.y);
+    ctx.globalAlpha=b.open*(.66+.34*bright);ctx.drawImage(b.accent,b.x,b.y);
+    ctx.globalCompositeOperation='lighter';
+    ctx.globalAlpha=b.open*clamp(.19+.52*twinkle+.78*pulse+.29*wake+cascade);
+    ctx.drawImage(b.glow,b.x,b.y);
+    ctx.globalAlpha=b.open*clamp(.22*twinkle+.63*pulse+.53*cascade);
+    ctx.drawImage(b.accent,b.x,b.y);
+    ctx.restore();
+  }
+  // 三条运动定律用一对细长的圆括号托住。
+  ctx.save();
+  const trunk=smooth(0,.65,t);
+  if(trunk<1){
+    ctx.globalAlpha=trunk;
+    ctx.beginPath();ctx.rect(cx-215,1349-163*trunk,430,164);ctx.clip();
+  }
+  for(const sign of [-1,1]){
+    const x=cx+sign*169;
+    ctx.beginPath();ctx.moveTo(x,1194);
+    ctx.bezierCurveTo(x+sign*28,1233,x+sign*28,1308,x,1345);
+    ctx.strokeStyle='#b6dfdc';ctx.lineWidth=2.7;ctx.stroke();
+  }
+  ctx.restore();
+}
+const dust=list(295,()=>({lag:rand(),q:TAU*rand(),r:rand(),s:rand()}));
+const sparks=list(204,()=>({q:rand()*TAU,v:.24+.76*rand(),delay:.13*rand(),k:rand()}));
+// 飞行中的小金星在第 8 秒成为树顶星。尾迹采样同一条路径上稍早的位置。
+function traveler(t,opacity=1){
+  if(opacity<=0)return;
+  const p=route(progress(t));
+  ctx.save();ctx.translate(p.x,p.y);
+  ctx.globalAlpha=opacity;ctx.rotate(-.12+.19*sin(3.5*t));
+  const r=22+1.7*sin(7*t)+10*smooth(7.62,8,t);
+  ctx.shadowColor='#ffbd32';ctx.shadowBlur=18;
+  ctx.fillStyle='#fff291';ctx.strokeStyle='#ffe08a';ctx.lineWidth=2.2;ctx.lineJoin='round';
+  ctx.beginPath();
+  for(let i=0;i<10;i++){
+    const a=TAU*i/10-Math.PI/2,rad=r*(i%2 ? .48 : 1);
+    ctx.lineTo(rad*cos(a),rad*sin(a));
+  }
+  ctx.closePath();ctx.stroke();ctx.fill();ctx.shadowBlur=0;
+  glint(ctx,0,0,r*.78,opacity,'#fffdeb',.32);
+  ctx.restore();
+}
+function comet(t){
+  if(t>8.68)return;
+  ctx.globalCompositeOperation='lighter';ctx.lineCap='round';
+  let p=route(progress(t));
+  const show=1-smooth(7.96,8.26,t);
+  for(let i=1;i<=134;i++){
+    const delay=i*.0035,q=route(progress(t-delay)),v=1-i/135;
+    const a=v*v*smooth(0,.09,t-delay)*(1-smooth(7.98,8.17,t-delay))*(.24+.76*q.d);
+    line(ctx,p,q,10,'#fead40',a*.14);
+    line(ctx,p,q,2.8,'#ffdc7d',a*.95);
+    line(ctx,p,q,1.35,'#fffde1',a);
+    p=q;
+  }
+  for(const f of dust){
+    const life=wrap(t/.53+f.lag,1),age=life*.53;
+    const q=route(progress(t-age));
+    const x=q.x+f.r*cos(f.q)*life*58,y=q.y+f.r*sin(f.q)*life*49+age*age*96;
+    const a=(1-life)**1.52*smooth(0,.1,t-age)*(1-smooth(8,8.11,t-age))*(.46+.54*q.d);
+    if(f.s>.87)halo(ctx,amber,x,y,12,12,a*.62);
+    point(ctx,x,y,.42+f.s*1.95,f.r<.34?'#fffbe1':'#ffc659',a);
+  }
+  const q=route(progress(t)),a=show*(.62+.38*q.d);
+  halo(ctx,amber,q.x,q.y,62,62,.73*a);
+  halo(ctx,white,q.x,q.y,21,21,a);
+  glint(ctx,q.x,q.y,23+5*sin(t*12),a,'#fffef0',.17+t*1.4);
+  glint(ctx,q.x,q.y,12,a,'#ffde95',.94+t*1.4);
+  ctx.globalCompositeOperation='source-over';
+}
+function crown(t){
+  const wave=(1+sin(TAU*t/seconds*4-.9))*.5;
+  const flash=smooth(7.76,8.07,t)*(1-smooth(8.07,9.62,t));
+  const shine=.76+.18*wave+.62*flash;
+  ctx.globalCompositeOperation='lighter';
+  halo(ctx,amber,cx,topY,191,191,.29*shine);
+  halo(ctx,amber,cx,topY,103,103,.72*shine);
+  halo(ctx,amber,cx,topY,224,4.8,.19*shine+.46*flash);
+  halo(ctx,amber,cx,topY,5,132,.13*shine+.32*flash);
+  // 金星抵达后的碎光按初速度扩散，受向下的重力影响。
+  for(const f of sparks){
+    const life=t-7.92-f.delay;
+    if(life<0||life>1.92)continue;
+    const distance=(1-Math.exp(-life*2.8))*f.v*225;
+    const x=cx+distance*cos(f.q),y=topY+distance*.7*sin(f.q)+71*life*life;
+    const a=(1-smooth(.22,1.92,life))*(.5+.5*sin(f.q+life*11)**2);
+    if(f.k>.87)glint(ctx,x,y,6*f.v,a,'#ffebb4',f.q+life);
+    point(ctx,x,y,.4+1.5*f.k,'#ffda80',a);
+  }
+  ctx.globalCompositeOperation='source-over';
+  ctx.save();ctx.translate(cx,topY);ctx.rotate(-.092+.052*sin(TAU*t/seconds*2));
+  const r=56+2*wave+6*flash;
+  const tips=list(10,i=>{
+    const a=TAU*i/10-Math.PI/2,rad=r*(i%2 ? .495 : 1);
+    return [rad*cos(a),rad*sin(a)];
+  });
+  ctx.beginPath();
+  for(const [x,y] of tips)ctx.lineTo(x,y);
+  ctx.closePath();ctx.fillStyle='#fff5ab';ctx.lineJoin='round';
+  ctx.shadowColor='#ffd449';ctx.shadowBlur=16;ctx.strokeStyle='#ffd762';ctx.lineWidth=3.2;
+  ctx.stroke();ctx.fill();ctx.shadowBlur=0;
+  const facets=['#fff7be','#fffadf','#ffe781','#ffc43e','#ffdd66','#ffb633','#ffe374','#ffef9e','#fff9d8','#ffda68'];
+  for(let i=0;i<10;i++){
+    ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(...tips[i]);ctx.lineTo(...tips[(i+1)%10]);
+    ctx.fillStyle=facets[i];ctx.fill();
+  }
+  ctx.globalCompositeOperation='lighter';
+  halo(ctx,amber,0,0,76,76,.25+.21*wave+.57*flash);
+  glint(ctx,...tips[8],10+wave*8,.85,'#ffffeb',t*TAU/seconds);
+  glint(ctx,...tips[2],21-12*wave,.87,'#ffffeb',.1);
+  glint(ctx,0,0,93*flash,.79*flash,'#fff8cb',.28);
+  ctx.restore();
+}
+// 生长进度在第 8 秒固定为 1。让时钟继续前进，保留星光与飘雪。
+function draw(t){
+  ctx.drawImage(sky.canvas,0,0);
+  snowfall(t);
+  const tip=progress(t);
+  garland(t,tip);comet(t);
+  equations(t,tip,smooth(7.94,8.2,t)*(1-smooth(9.1,9.93,t)));
+  if(t<8.10)traveler(t,1-smooth(8,8.10,t));
+  if(t>7.97){
+    const size=smooth(7.97,8.13,t);
+    ctx.save();
+    if(size<1){
+      ctx.translate(cx,topY);ctx.scale(size,size);ctx.translate(-cx,-topY);
+    }
+    crown(t);ctx.restore();
+  }
+}
+
+// 动画与视频使用同一个时间参数。?t=8.1 可停在指定的秒数，适合截帧。
+const initial=new URLSearchParams(location.search).get('t');
+let paused=initial!==null || matchMedia('(prefers-reduced-motion: reduce)').matches;
+let now=(initial===null && paused) ? 8.3 : (Number.isFinite(+initial)?Math.max(0,+initial):0);
+let origin, raf;
+function tick(stamp){
+  if(origin==null) origin=stamp-now*1000;
+  now=(stamp-origin)/1000;draw(now);
+  raf=requestAnimationFrame(tick);
+}
+function playState(stop){
+  cancelAnimationFrame(raf);paused=stop;origin=null;
+  screen.setAttribute('aria-pressed',String(stop));
+  screen.setAttribute('aria-label','物理公式圣诞树。轻触或按空格'+(stop?'继续播放':'暂停播放')+'，R 键重播。');
+  if(!paused)raf=requestAnimationFrame(tick);
+}
+screen.addEventListener('click',()=>playState(!paused));
+addEventListener('keydown',e=>{
+  if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.code==='Space'||e.code==='Enter'){e.preventDefault();playState(!paused)}
+  if(e.code==='KeyR'){now=0;draw(0);playState(false)}
+});
+document.addEventListener('visibilitychange',()=>{origin=null});
+window.physicsTree={seconds,seek(t){if(Number.isFinite(t)){playState(true);now=Math.max(0,t);draw(now)}}};
+draw(now);playState(paused);
+})();
+</script>
+</body>
+<!--
+MIT License
+
+Copyright (c) 2026 Physics Tree contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+</html>
