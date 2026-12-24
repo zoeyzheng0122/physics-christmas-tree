@@ -63,5 +63,4 @@ node render.cjs film ./output
 
 ## 📜 Credits and license
 
-- A reference screenshot of a Christmas tree made of physics formulas inspired the composition. The spiral of starlight and falling snow also draw inspiration from [Lucy409’s Frozen Crystal Christmas Tree](https://github.com/Lucy409/christmas-tree).
 - The Canvas drawing code and handwritten formula strokes were created independently for this project. The source code is available under the [MIT License](https://github.com/zoeyzheng0122/physics-christmas-tree/blob/main/LICENSE).
