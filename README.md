@@ -1,43 +1,67 @@
-# 物理公式圣诞树
+# 🎄 Physics Formula Christmas Tree
 
-一颗小金星从树底出发，沿途画出薄荷绿色的螺旋光带。34 条手写物理公式分成 15 行，从下往上逐行长出。同一行的公式一起出现，整行显示完才轮到下一行。第 8 秒，金星在 E = mc² 上方绽开。网页会一直保留整棵树，星光继续闪烁，雪花继续飘落。按 R 键可重新观看生长过程。
+Grow a glowing Christmas tree in your browser with a single `index.html` file. On a snowy winter night, **34 handwritten physics formulas** twinkle like stars.
 
-## 打开动画
+A little golden star rises from the base of the tree, tracing a spiral of mint-green light. The formulas light up one row at a time, from bottom to top. All the formulas in each of the 15 rows appear together before the next row begins to glow.
 
-下载 `index.html`，用电脑浏览器打开。文件包含完整的样式、JavaScript、手写字形和动画，无需联网、安装依赖或授予相机权限。若下载的是压缩包，请先解压。
+At the 8-second mark, the star reaches the top and bursts into light above `E = mc²`. The whole tree stays lit as the stars twinkle and snow drifts down.
 
-- 点击画面或者按空格键，可以暂停和继续。按 R 键从头播放。
-- 设备开启“减少动态效果”时，默认停在成树画面，轻触一次即可播放。
-- 在文件网址末尾加 `?t=8.3` 可以直接停在树顶星芒出现的那一刻。
+---
 
-## 改成自己的树
+## ✨ Quick start and controls
 
-在文本编辑器里打开 `index.html`，找到 `palette` 可以换颜色。找到 `rows` 可以换公式。每行的前四个数字依次表示纵坐标、字号、最大行宽和公式间距。程序会将该行居中，并在需要时等比缩小。
+1. Download [`index.html`](index.html) and open it in a desktop browser. If you used **Download ZIP**, unzip the archive first.
+2. **Enjoy the animation offline.** The file includes all the styles, JavaScript, and Canvas paths for the handwritten symbols. It needs no external dependencies, internet connection, or local setup. It loads no external images and makes no network requests.
 
-例如，`[G('E'),'=',M('m'),'c^2']` 会把 E 涂成金色、m 涂成薄荷绿。用 `^2` 表示平方，`_0` 表示下标，`F('mv^2','2')` 会画出分数。新增符号若没有内置笔画，会采用设备字体。
+| Control or setting | What happens |
+| :--- | :--- |
+| **Click the animation** or press **`Space`** | Pause or resume playback. |
+| Press **`R`** | Watch the tree grow again from the beginning. |
+| Append **`?t=8.3`** to the URL | Freeze the animation at 8.3 seconds, just as the star flares at the top. |
+| Turn on **Reduce Motion** in your system settings | The animation opens paused on the fully lit tree. Click or tap to resume, or press `R` to watch it grow. |
 
-原有字形用 Canvas 路径绘制，排版时会借助浏览器的文字宽度。设备之间的字距可能略有差异。动画不读取图片，也不发送网络请求。
+---
 
-## 公式读法
+## 🎨 Make it your own
 
-- 顶端为静止能量公式。树冠包括经典力学、热力学、量子物理、电磁学和相对论。底部括号内写的是惯性系中的牛顿三大运动定律。
-- p = mv 用于经典力学，p = γmv 为相对论动量。单摆周期采用小角度近似。
-- ΔU = Q − W 中，W 指系统对外做的功。η 对应在两个热源间工作的可逆卡诺热机，温度用绝对温标。
-- 同一个字母在不同公式里可能有不同含义。光电效应中的 φ 代表逸出功，磁通量用 Φ 下标 B 表示。末行的引力场方程采用宇宙学常数为零的形式。
+Open `index.html` in any text editor.
 
-## 可选的视频导出
+- **Colors** — Search for `palette` to change the formula colors. For the spiral ribbon, edit the two colors in `strokePiece`. For the star, look for `const amber` and the `facets` array in `crown`.
+- **Formulas and layout** — Search for `const rows`. Each row starts with four numbers in the order `[y position, font size, maximum row width, gap between formulas]`. The animation centers each row horizontally and scales it down proportionally if it exceeds the maximum width.
+- **Formula syntax**
+  - **Color individual symbols** — `[G('E'), '=', M('m'), 'c^2']` draws a gold `E` and a mint-green `m`.
+  - **Superscripts, subscripts, and fractions** — Use `^2` for a superscript, `_0` for a subscript, and `F('mv^2', '2')` to draw a fraction with mv² above the line and 2 below it.
+- **Lettering and spacing** — Each built-in symbol is a hand-drawn Canvas path. The layout uses the browser’s text measurements, so spacing may vary slightly across devices. If you add a symbol without a built-in path, the browser falls back to a font on your device.
 
-只看网页可跳过本节。导出脚本需要 Node.js、Playwright、兼容的 Chromium，以及含 libx264 的 FFmpeg。确保 Node.js 能加载 `playwright`，FFmpeg 位于 PATH，或通过 `FFMPEG_PATH` 指向它。可通过 `CHROME_PATH` 指定 Chromium 文件。
+---
 
-在源码目录下执行以下命令。请为成片选择空目录，脚本会保留已有的同名成片和封面。
+## 🎬 Export a video and cover image (optional)
 
-```sh
+Skip this section if you only want to watch the animation. The included script renders the browser animation frame by frame to create a portrait video and a cover image offline.
+
+### Requirements
+
+- **Node.js** with the `playwright` package and a compatible **Chromium** browser. Set `CHROME_PATH` to the browser executable if needed.
+- **FFmpeg** with the `libx264` encoder. Add FFmpeg to your `PATH` or set `FFMPEG_PATH` to its executable.
+
+### Commands
+
+Run these commands from the repository root. Use empty output directories if possible. If either the video or the cover image already exists, the `film` command stops without overwriting it.
+
+```bash
+# 1. Test controls, viewport sizes, the fully lit tree, and glyphs offline.
+#    Save preview frames for inspection.
 node render.cjs preview ./preview
+
+# 2. Render the same animation timeline to an MP4 video and a PNG cover.
 node render.cjs film ./output
 ```
 
-第一条命令离线检查交互、视口、成树后的持续显示和字形，并保存预览帧。第二条命令逐帧调用同一网页的时间轴，导出 1080 × 1440、30 fps、12 秒的无声 H.264 MP4 和第 8.3 秒的 PNG 封面。视频最后 4 秒保留整棵树，直到最后一帧。
+**Output** — The `film` command creates a silent **12-second H.264 MP4** at **1080 × 1440** and **30 fps**, plus a **PNG cover** captured at **8.3 seconds**. The fully grown tree keeps twinkling for the final four seconds, right up to the last frame.
 
-## 来源与许可
+---
 
-公式树的构图参考了分享者提供的物理公式树截图。星光轨迹和飘雪的灵感还来自 [Lucy409 的冰晶星尘圣诞树](https://github.com/Lucy409/christmas-tree)。这里的绘制代码和手写笔画独立编写。源文件按 [MIT 许可](LICENSE) 提供。
+## 📜 Credits and license
+
+- A reference screenshot of a Christmas tree made of physics formulas inspired the composition. The spiral of starlight and falling snow also draw inspiration from [Lucy409’s Frozen Crystal Christmas Tree](https://github.com/Lucy409/christmas-tree).
+- The Canvas drawing code and handwritten formula strokes were created independently for this project. The source code is available under the [MIT License](https://github.com/zoeyzheng0122/physics-christmas-tree/blob/main/LICENSE).
